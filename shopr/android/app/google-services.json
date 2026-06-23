@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "282424963198",
+    "project_id": "shopr-99a2e",
+    "storage_bucket": "shopr-99a2e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:282424963198:android:d41db7ffd4d23050f8e82f",
+        "android_client_info": {
+          "package_name": "com.example.shopr"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChFzRhcN2bi3Mof8mzRwyO0oXB7viq4VM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
