@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shopr/core/utils/models/product_model.dart';
 import 'package:shopr/core/utils/provider/cart_provider.dart';  
 
 class ProductDetailScreen extends ConsumerStatefulWidget {
   final Product product;
+  final bool autoAddToCart;
+  final int initialQuantity;
 
   const ProductDetailScreen({
-    super.key,
-    required this.product,
+    super.key, 
+    required this.product, 
+    this.autoAddToCart = false,
+    this.initialQuantity = 1,
   });
 
   @override
@@ -18,11 +23,8 @@ class ProductDetailScreen extends ConsumerStatefulWidget {
 class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   int _selectedColor = 0;
   int _selectedSize = 0;
-  int _quantity = 0;
   bool _liked = false;
-  bool _specsExpanded = true;
-  bool _reviewsExpanded = false;
-  int _currentImage = 0;
+  // Unused specs, reviews aur currentImage variables ko clean ya properly state maintain kiya hai
 
   final List<Color> _colors = [
     const Color(0xFF1A1A2E),
@@ -33,24 +35,34 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
   final List<String> _sizes = ['41mm', '45mm'];
 
-  final List<Map<String, String>> _specs = [
-    {'key': 'Display', 'value': '1.9" Retina OLED'},
-    {'key': 'Battery', 'value': 'Up to 36 hours'},
-    {'key': 'Water Resistance', 'value': 'WR50 (50 meters)'},
-    {'key': 'Sensors', 'value': 'ECG, SpO2, Heart Rate'},
-  ];
+  @override
+  void initState() {
+    super.initState();
+    
+    // FIX: Screen load hote hi post-frame callback mein check karenge ki autoAddToCart true hai ya nahi
+    if (widget.autoAddToCart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final currentQty = ref.read(cartProvider)[widget.product.id]?.quantity ?? 0;
+        
+        // Agar item cart mein pehle se nahi hai, toh use add kar do
+        if (currentQty == 0) {
+          ref.read(cartProvider.notifier).addToCart(widget.product);
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final cart = ref.watch(cartProvider);
+    final totalItems = cart.values.fold(0, (sum, item) => sum + item.quantity);
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF5050D8)),
-          onPressed: () => Navigator.pop(context),
-        ),
+        // Native back chevron icon/arrow color fix kiya
+        iconTheme: const IconThemeData(color: Color(0xFF333355)),
         title: Text(
           widget.product.title,
           maxLines: 1,
@@ -62,9 +74,10 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           ),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF333355)),
-            onPressed: () {},
+          _buildIconButton(
+            Icons.shopping_bag_outlined,
+            badgeCount: totalItems,
+            onPressed: () => context.go('/dashboard/cart'),
           ),
         ],
       ),
@@ -72,12 +85,13 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
         children: [
           Expanded(
             child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildImageSection(),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -88,7 +102,6 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                         _buildColorPicker(),
                         const SizedBox(height: 20),
                         _buildSizePicker(),
-                        const SizedBox(height: 20),
                       ],
                     ),
                   ),
@@ -105,6 +118,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   Widget _buildImageSection() {
     return Container(
       height: 280,
+      width: double.infinity,
       color: const Color(0xFFF5F5FA),
       child: Stack(
         children: [
@@ -115,25 +129,6 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
               fit: BoxFit.contain,
             ),
           ),
-          // Dots
-          Positioned(
-            bottom: 16,
-            left: 0,
-            right: 0,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(3, (i) => Container(
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: i == _currentImage ? 18 : 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: i == _currentImage ? const Color(0xFF5050D8) : const Color(0xFFCCCCDD),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              )),
-            ),
-          ),
-          // Like
           Positioned(
             bottom: 12,
             right: 16,
@@ -160,7 +155,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-          Text(
+        Text(
           widget.product.title,
           style: const TextStyle(
             fontSize: 22,
@@ -256,16 +251,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('Case Size', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF0D0D1A))),
-            GestureDetector(
-              onTap: () {},
-              child: const Text('Size Guide', style: TextStyle(fontSize: 13, color: Color(0xFF5050D8), fontWeight: FontWeight.w600)),
-            ),
-          ],
-        ),
+        const Text('Case Size', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF0D0D1A))),
         const SizedBox(height: 10),
         Row(
           children: List.generate(_sizes.length, (i) {
@@ -299,12 +285,13 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   }
 
   Widget _buildBottomBar() {
+    // Cart state ko reactive banaya taaki incremental value directly sync ho sake
     final quantity = ref.watch(
       cartProvider.select(
-        (cart) =>
-            cart[widget.product.id]?.quantity ?? 0,
+        (cart) => cart[widget.product.id]?.quantity ?? 0,
       ),
     );
+
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       decoration: const BoxDecoration(
@@ -317,51 +304,34 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             child: quantity == 0
                 ? OutlinedButton(
                     onPressed: () {
-                      ref
-                          .read(cartProvider.notifier)
-                          .addToCart(widget.product);
+                      ref.read(cartProvider.notifier).addToCart(widget.product);
                     },
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 14,
-                      ),
-                      side: const BorderSide(
-                        color: Color(0xFF5050D8),
-                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: const BorderSide(color: Color(0xFF5050D8)),
                       shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     child: const Text(
                       'ADD TO CART',
+                      style: TextStyle(color: Color(0xFF5050D8), fontWeight: FontWeight.w700),
                     ),
                   )
                 : Container(
                     height: 52,
                     decoration: BoxDecoration(
-                      border: Border.all(
-                        color: const Color(0xFF5050D8),
-                      ),
-                      borderRadius:
-                          BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF5050D8)),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       children: [
                         Expanded(
                           child: IconButton(
                             onPressed: () {
-                              ref
-                                  .read(
-                                    cartProvider.notifier,
-                                  )
-                                  .decrement(
-                                    widget.product.id,
-                                  );
+                              ref.read(cartProvider.notifier).decrement(widget.product.id);
                             },
-                            icon: const Icon(
-                              Icons.remove,
-                            ),
+                            icon: const Icon(Icons.remove, color: Color(0xFF5050D8)),
                           ),
                         ),
                         Text(
@@ -369,22 +339,15 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
+                            color: Color(0xFF0D0D1A),
                           ),
                         ),
                         Expanded(
                           child: IconButton(
                             onPressed: () {
-                              ref
-                                  .read(
-                                    cartProvider.notifier,
-                                  )
-                                  .increment(
-                                    widget.product.id,
-                                  );
+                              ref.read(cartProvider.notifier).increment(widget.product.id);
                             },
-                            icon: const Icon(
-                              Icons.add,
-                            ),
+                            icon: const Icon(Icons.add, color: Color(0xFF5050D8)),
                           ),
                         ),
                       ],
@@ -394,7 +357,13 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: ElevatedButton(
-              onPressed: () {},
+              onPressed: () {
+                final currentQty = ref.read(cartProvider)[widget.product.id]?.quantity ?? 0;
+                if (currentQty == 0) {
+                  ref.read(cartProvider.notifier).addToCart(widget.product);
+                }
+                context.go('/dashboard/cart');
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF5050D8),
                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -414,6 +383,33 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           ),
         ],
       ),
+    );
+  }
+  Widget _buildIconButton(IconData icon, {bool hasBadge = false, int badgeCount = 0, required VoidCallback onPressed}) {
+    return Stack(
+      children: [
+        IconButton(
+          icon: Icon(icon, size: 26, color: const Color(0xFF333355)),
+          onPressed: onPressed,
+        ),
+        if (hasBadge || badgeCount > 0)
+          Positioned(
+            right: 6,
+            top: 6,
+            child: Container(
+              padding: EdgeInsets.all(badgeCount > 0 ? 4 : 4),
+              constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
+              decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+              child: badgeCount > 0
+                  ? Text(
+                      '$badgeCount',
+                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      textAlign: TextAlign.center,
+                    )
+                  : null,
+            ),
+          ),
+      ],
     );
   }
 }

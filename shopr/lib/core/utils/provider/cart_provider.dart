@@ -79,6 +79,16 @@ class CartNotifier
       (sum, item) => sum + item.quantity,
     );
   }
+
+  void removeFromCart(int productId) {
+    final updated = Map<int, CartItem>.from(state);
+    updated.remove(productId);
+    state = updated;
+  }
+
+  void clearCart() {
+    state = {};
+  }
 }
 
 final cartProvider = StateNotifierProvider<
